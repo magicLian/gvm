@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// Unzip 解压文件，支持 zip 和 tar.gz 格式  
+// Unzip 解压文件，支持 zip 和 tar.gz 格式
 func Unzip(source, destination string) error {
 	// Check file extension.
 	if strings.HasSuffix(source, ".zip") {
@@ -40,25 +40,13 @@ func unzipFile(source, destination string) error {
 			continue
 		}
 
-		// 确保父目录存在
-		os.MkdirAll(filepath.Dir(path), 0755)
-
-		// 解压文件
-		destFile, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, file.Mode())
-		if err != nil {
-			return err
-		}
-
 		sourceFile, err := file.Open()
 		if err != nil {
-			destFile.Close()
 			return err
 		}
 
-		_, err = io.Copy(destFile, sourceFile)
+		err = extractFile(sourceFile, path, file.Mode())
 		sourceFile.Close()
-		destFile.Close()
-
 		if err != nil {
 			return err
 		}
@@ -100,21 +88,33 @@ func untarFile(source, destination string) error {
 			// 创建目录
 			os.MkdirAll(path, 0755)
 		case tar.TypeReg:
-			// 确保父目录存在
-			os.MkdirAll(filepath.Dir(path), 0755)
-			
 			// 解压文件
-			destFile, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, hdr.FileInfo().Mode())
-			if err != nil {
-				return err
-			}
-			defer destFile.Close()
-			
-			_, err = io.Copy(destFile, tarReader)
-			if err != nil {
+			if err := extractFile(tarReader, path, hdr.FileInfo().Mode()); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// extractFile 从 r 写出单个文件，返回前关闭句柄。
+// 解压 Go SDK 会产生上万个文件，Close 不能推迟到整个归档处理完，
+// 否则会耗尽进程的文件描述符。
+func extractFile(r io.Reader, path string, mode os.FileMode) error {
+	// 确保父目录存在
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		return err
+	}
+
+	destFile, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(destFile, r); err != nil {
+		destFile.Close()
+		return err
+	}
+
+	return destFile.Close()
 }

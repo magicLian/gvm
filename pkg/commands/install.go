@@ -21,7 +21,6 @@ func Install(version string) {
 	gvmRoot := config.GetGvmRoot()
 	goVersionDir := filepath.Join(gvmRoot, "versions", version)
 	goArchivesDir := filepath.Join(gvmRoot, "archives")
-	goCurrentDir := filepath.Join(gvmRoot, "current")
 	zipFile := filepath.Join(goArchivesDir, buildDownloadFileName(version, osType, arch))
 	isDownload := false
 
@@ -59,18 +58,30 @@ func Install(version string) {
 		return
 	}
 
-	// Create current symlink.
-	if err := os.RemoveAll(goCurrentDir); err != nil {
-		fmt.Printf("Remove current symlink failed: %v\n", err)
-		return
-	}
-	goVersionGODir := filepath.Join(goVersionDir, "go")
-	if err := os.Symlink(goVersionGODir, goCurrentDir); err != nil {
+	// 切换已有版本是 gvm use 的职责，预装时只在没有当前版本的情况下才接管。
+	if err := linkCurrentIfUnset(version); err != nil {
 		fmt.Printf("Create current symlink failed: %v\n", err)
 		return
 	}
 
 	fmt.Printf("Go %s installed successfully!\n", version)
+}
+
+// linkCurrentIfUnset 让 current 指向新装版本，但仅在尚未选择任何版本时生效。
+func linkCurrentIfUnset(version string) error {
+	currentDir := filepath.Join(config.GetGvmRoot(), "current")
+
+	// os.Stat 会跟随符号链接，因此指向失效目标的 current 也算未选择。
+	if _, err := os.Stat(currentDir); err == nil {
+		return nil
+	}
+
+	// 清掉可能残留的失效链接，否则 Symlink 会因 EEXIST 失败。
+	if err := os.RemoveAll(currentDir); err != nil {
+		return err
+	}
+
+	return createSymlink(filepath.Join(config.GetGvmRoot(), "versions", version, "go"), currentDir)
 }
 
 // buildDownloadFileName Builds download file name
