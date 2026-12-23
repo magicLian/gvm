@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Masterminds/semver/v3"
 	"github.com/PuerkitoBio/goquery"
 )
 
@@ -117,14 +116,7 @@ func FetchGoVersions(osFilter, archFilter string) ([]GoVersion, error) {
 
 	// ✅ 排序（按版本号倒序）
 	sort.Slice(results, func(i, j int) bool {
-		v1, err1 := semver.NewVersion(results[i].Version)
-		v2, err2 := semver.NewVersion(results[j].Version)
-		if err1 != nil || err2 != nil {
-			// 如果解析失败，回退到字符串比较
-			return results[i].Version > results[j].Version
-		}
-		// 倒序排序
-		return v1.GreaterThan(v2)
+		return CompareVersions(results[i].Version, results[j].Version) > 0
 	})
 
 	return results, nil

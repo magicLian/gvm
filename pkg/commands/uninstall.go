@@ -5,6 +5,7 @@ import (
 	"gvm/pkg/config"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 // Uninstall Uninstall specified Go version.
@@ -33,6 +34,13 @@ func Uninstall(version string) {
 	if err := os.RemoveAll(goVersionDir); err != nil {
 		fmt.Printf("Uninstallation failed: %v\n", err)
 		return
+	}
+
+	// 归档只是下载缓存，一并删掉，否则每个卸载过的版本仍占着 70-80MB。
+	// 放在版本目录删除成功之后：版本还在时把缓存删了，用户就得白重下一遍。
+	archive := filepath.Join(gvmRoot, "archives", buildDownloadFileName(version, runtime.GOOS, runtime.GOARCH))
+	if err := os.Remove(archive); err != nil && !os.IsNotExist(err) {
+		fmt.Printf("Remove cached archive failed: %v\n", err)
 	}
 
 	fmt.Printf("Go %s uninstalled successfully!\n", version)

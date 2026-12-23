@@ -3,6 +3,7 @@ package commands
 import (
 	"fmt"
 	"gvm/pkg/config"
+	"gvm/pkg/utils"
 	"os"
 	"path/filepath"
 	"sort"
@@ -74,8 +75,10 @@ func GetInstalledVersions() []string {
 		}
 	}
 
-	// Sort versions.
-	sort.Sort(sort.Reverse(sort.StringSlice(versions)))
+	// Sort versions. 必须按版本号比较：字符串序会认为 "1.9.0" 大于 "1.10.0"。
+	sort.Slice(versions, func(i, j int) bool {
+		return utils.CompareVersions(versions[i], versions[j]) > 0
+	})
 
 	return versions
 }
